@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.shop.mapper.ProductMapper">
+
+    <sql id="listCols">
+        product_id, product_code, name, consumer_price, price, status, image_path,
+        DATE_FORMAT(reg_dt, '%Y-%m-%d %H:%i:%s') AS reg_dt
+    </sql>
+
+    <sql id="adminWhere">
+        WHERE status != 'DELETED'   <!-- 삭제한 상품은 관리자 목록에도 표시하지 않음 -->
+        <if test="from != null and from != ''">AND reg_dt &gt;= STR_TO_DATE(#{from}, '%Y-%m-%d')</if>
+        <if test="to != null and to != ''">AND reg_dt &lt; DATE_ADD(STR_TO_DATE(#{to}, '%Y-%m-%d'), INTERVAL 1 DAY)</if>
+        <if test="status != null and status != ''">AND status = #{status}</if>
+        <if test="q != null and q != ''">
+            <choose>
+                <when test="qtype == 'code'">AND product_code LIKE CONCAT('%', #{q}, '%')</when>
+                <otherwise>AND name LIKE CONCAT('%', #{q}, '%')</otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <select id="selectById" resultType="Product">
+        SELECT <include refid="listCols"/>, description FROM SHOP_PRODUCT WHERE product_id = #{id}
+    </select>
+
+    <!-- orderBy 는 서비스에서 허용된 값(화이트리스트)만 넘깁니다 -->
+    <select id="selectPublic" resultType="Product">
+        SELECT <include refid="listCols"/> FROM SHOP_PRODUCT
+         WHERE status IN ('ON', 'SOLDOUT')
+         ORDER BY ${orderBy}
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countPublic" resultType="long">
+        SELECT COUNT(*) FROM SHOP_PRODUCT WHERE status IN ('ON', 'SOLDOUT')
+    </select>
+
+    <select id="selectOn" resultType="Product">
+        SELECT <include refid="listCols"/> FROM SHOP_PRODUCT
+         WHERE status = 'ON'
+        <if test="imageOnly">AND image_path IS NOT NULL AND image_path != ''</if>
+         ORDER BY product_id DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="selectByIds" resultType="Product">
+        SELECT <include refid="listCols"/> FROM SHOP_PRODUCT
+         WHERE product_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <insert id="insert" parameterType="Product" useGeneratedKeys="true" keyProperty="productId" keyColumn="product_id">
+        INSERT INTO SHOP_PRODUCT (name, consumer_price, price, status, image_path, description, reg_dt)
+        VALUES (#{name}, #{consumerPrice}, #{price}, #{status}, #{imagePath}, #{description}, NOW())
+    </insert>
+
+    <update id="updateCode">
+        UPDATE SHOP_PRODUCT SET product_code = #{code} WHERE product_id = #{id}
+    </update>
+
+    <update id="update" parameterType="Product">
+        UPDATE SHOP_PRODUCT
+           SET name = #{name}, consumer_price = #{consumerPrice}, price = #{price}, status = #{status},
+               image_path = #{imagePath}, description = #{description}, upd_dt = NOW()
+         WHERE product_id = #{productId} AND status != 'DELETED'
+    </update>
+
+    <update id="updateStatus">
+        UPDATE SHOP_PRODUCT SET status = #{status}, upd_dt = NOW()
+         WHERE status != 'DELETED' AND product_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <!-- 상품 삭제: 행을 지우지 않고 status 를 DELETED 로 변경 (쇼핑몰/관리자 화면에서 사라지고 테이블에만 남음) -->
+    <update id="softDelete">
+        UPDATE SHOP_PRODUCT SET status = 'DELETED', upd_dt = NOW()
+         WHERE product_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <select id="selectAdminList" resultType="Product">
+        SELECT <include refid="listCols"/> FROM SHOP_PRODUCT
+        <include refid="adminWhere"/>
+        ORDER BY product_id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countAdminList" resultType="long">
+        SELECT COUNT(*) FROM SHOP_PRODUCT <include refid="adminWhere"/>
+    </select>
+
+    <select id="countByStatus" resultType="map">
+        SELECT status AS status, COUNT(*) AS cnt FROM SHOP_PRODUCT WHERE status != 'DELETED' GROUP BY status
+    </select>
+
+    <!-- 삭제 상품 포함 전체 행 수 (샘플 데이터 생성 여부 판단용) -->
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*) FROM SHOP_PRODUCT
+    </select>
+
+</mapper>

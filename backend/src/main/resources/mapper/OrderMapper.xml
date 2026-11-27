@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.shop.mapper.OrderMapper">
+
+    <sql id="cols">
+        o.order_id, o.order_no, o.member_id, o.buyer_name,
+        DATE_FORMAT(o.order_dt, '%Y-%m-%d %H:%i:%s') AS order_dt,
+        o.total_amount, o.shipping_fee, o.pay_amount, o.pay_method, o.order_status,
+        o.depositor_name, o.deposit_bank,
+        DATE_FORMAT(o.paid_dt, '%Y-%m-%d %H:%i:%s') AS paid_dt,
+        DATE_FORMAT(o.shipped_dt, '%Y-%m-%d %H:%i:%s') AS shipped_dt,
+        DATE_FORMAT(o.delivered_dt, '%Y-%m-%d %H:%i:%s') AS delivered_dt,
+        o.purchase_confirm_yn,
+        DATE_FORMAT(o.confirm_dt, '%Y-%m-%d %H:%i:%s') AS confirm_dt,
+        DATE_FORMAT(o.cancel_dt, '%Y-%m-%d %H:%i:%s') AS cancel_dt,
+        o.receiver_name, o.receiver_phone, o.receiver_email, o.zip, o.addr, o.addr_detail,
+        o.delivery_msg, o.courier, o.tracking_no,
+        (SELECT i.product_name FROM SHOP_ORDER_ITEM i WHERE i.order_id = o.order_id ORDER BY i.item_id LIMIT 1) AS first_name,
+        (SELECT COUNT(*) FROM SHOP_ORDER_ITEM i WHERE i.order_id = o.order_id) AS item_count,
+        (SELECT COUNT(*) FROM SHOP_ORDER_ITEM i WHERE i.order_id = o.order_id AND i.item_status = 'RETURNED') AS returned_count
+    </sql>
+
+    <sql id="adminWhere">
+        WHERE 1 = 1
+        <if test="from != null and from != ''">AND o.order_dt &gt;= STR_TO_DATE(#{from}, '%Y-%m-%d')</if>
+        <if test="to != null and to != ''">AND o.order_dt &lt; DATE_ADD(STR_TO_DATE(#{to}, '%Y-%m-%d'), INTERVAL 1 DAY)</if>
+        <if test="status != null and status != ''">AND o.order_status = #{status}</if>
+        <if test="q != null and q != ''">
+            <choose>
+                <when test="qtype == 'buyer'">
+                    AND (o.buyer_name LIKE CONCAT('%', #{q}, '%') OR o.member_id LIKE CONCAT('%', #{q}, '%'))
+                </when>
+                <when test="qtype == 'product'">
+                    AND EXISTS (SELECT 1 FROM SHOP_ORDER_ITEM i WHERE i.order_id = o.order_id
+                                  AND i.product_name LIKE CONCAT('%', #{q}, '%'))
+                </when>
+                <otherwise>AND o.order_no LIKE CONCAT('%', #{q}, '%')</otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <!-- 주문번호용 일련번호: 같은 날짜 행을 잠그고 +1 하므로 동시에 주문해도 번호가 겹치지 않습니다 -->
+    <insert id="touchSeq">
+        INSERT INTO SHOP_ORDER_SEQ (seq_date, seq) VALUES (#{d}, 1)
+        ON DUPLICATE KEY UPDATE seq = seq + 1
+    </insert>
+
+    <select id="selectSeq" resultType="int">
+        SELECT seq FROM SHOP_ORDER_SEQ WHERE seq_date = #{d}
+    </select>
+
+    <insert id="insertOrder" parameterType="Order" useGeneratedKeys="true" keyProperty="orderId" keyColumn="order_id">
+        INSERT INTO SHOP_ORDER
+            (order_no, member_id, buyer_name, order_dt, total_amount, shipping_fee, pay_amount, pay_method,
+             order_status, depositor_name, deposit_bank, receiver_name, receiver_phone, receiver_email,
+             zip, addr, addr_detail, delivery_msg)
+        VALUES
+            (#{orderNo}, #{memberId}, #{buyerName}, NOW(), #{totalAmount}, #{shippingFee}, #{payAmount}, #{payMethod},
+             #{orderStatus}, #{depositorName}, #{depositBank}, #{receiverName}, #{receiverPhone}, #{receiverEmail},
+             #{zip}, #{addr}, #{addrDetail}, #{deliveryMsg})
+    </insert>
+
+    <insert id="insertItem" parameterType="OrderItem">
+        INSERT INTO SHOP_ORDER_ITEM (order_id, product_id, product_code, product_name, price, qty, image_path)
+        VALUES (#{orderId}, #{productId}, #{productCode}, #{productName}, #{price}, #{qty}, #{imagePath})
+    </insert>
+
+    <select id="selectByNo" resultType="Order">
+        SELECT <include refid="cols"/> FROM SHOP_ORDER o WHERE o.order_no = #{orderNo}
+    </select>
+
+    <select id="selectItems" resultType="OrderItem">
+        SELECT i.item_id, i.order_id, i.product_id, i.product_code, i.product_name, i.price, i.qty, i.image_path,
+               i.item_status, i.claim_id, r.review_id
+          FROM SHOP_ORDER_ITEM i LEFT JOIN SHOP_REVIEW r ON r.order_item_id = i.item_id
+         WHERE i.order_id IN
+        <foreach collection="orderIds" item="oid" open="(" separator="," close=")">#{oid}</foreach>
+         ORDER BY i.item_id
+    </select>
+
+    <select id="selectMyList" resultType="Order">
+        SELECT <include refid="cols"/> FROM SHOP_ORDER o
+         WHERE o.member_id = #{memberId}
+        <if test="status != null and status != ''">AND o.order_status = #{status}</if>
+        <if test="from != null and from != ''">AND o.order_dt &gt;= STR_TO_DATE(#{from}, '%Y-%m-%d')</if>
+        <if test="to != null and to != ''">AND o.order_dt &lt; DATE_ADD(STR_TO_DATE(#{to}, '%Y-%m-%d'), INTERVAL 1 DAY)</if>
+         ORDER BY o.order_id DESC
+         LIMIT 200
+    </select>
+
+    <select id="selectAdminList" resultType="Order">
+        SELECT <include refid="cols"/> FROM SHOP_ORDER o
+        <include refid="adminWhere"/>
+        ORDER BY o.order_id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countAdminList" resultType="long">
+        SELECT COUNT(*) FROM SHOP_ORDER o <include refid="adminWhere"/>
+    </select>
+
+    <select id="countByStatus" resultType="map">
+        SELECT order_status AS status, COUNT(*) AS cnt FROM SHOP_ORDER
+         WHERE 1 = 1
+        <if test="memberId != null">AND member_id = #{memberId}</if>
+        <if test="recent">AND order_dt &gt;= DATE_SUB(NOW(), INTERVAL 3 MONTH)</if>
+         GROUP BY order_status
+    </select>
+
+    <!--
+      주문처리상태 변경: "지금 상태가 from 일 때만" to 로 바꿉니다.
+      고객과 관리자가 동시에 같은 주문을 바꿔도 먼저 바꾼 쪽만 성공하고, 나중 쪽은 0 행이 바뀌어 오류 메시지를 보게 됩니다.
+      배송중으로 바꿀 때는 택배사/송장번호도 같이 저장합니다.
+    -->
+    <update id="changeStatus">
+        UPDATE SHOP_ORDER
+           SET order_status = #{to},
+               paid_dt      = CASE WHEN #{to} = 'PREPARING' THEN IFNULL(paid_dt, NOW())
+                                   WHEN #{to} = 'BEFORE_DEPOSIT' THEN NULL
+                                   ELSE paid_dt END,
+               courier      = CASE WHEN #{to} = 'SHIPPING' THEN #{courier} ELSE courier END,
+               tracking_no  = CASE WHEN #{to} = 'SHIPPING' THEN #{trackingNo} ELSE tracking_no END,
+               shipped_dt   = CASE WHEN #{to} = 'SHIPPING' THEN IFNULL(shipped_dt, NOW()) ELSE shipped_dt END,
+               delivered_dt = CASE WHEN #{to} = 'DELIVERED' THEN IFNULL(delivered_dt, NOW()) ELSE delivered_dt END,
+               cancel_dt    = CASE WHEN #{to} IN ('UNPAID_CANCELED', 'CANCELED') THEN NOW() ELSE cancel_dt END,
+               upd_dt = NOW()
+         WHERE order_no = #{orderNo}
+           AND order_status = #{from}
+    </update>
+
+    <!-- 배송중 상태에서 택배사/송장번호만 수정 -->
+    <update id="updateTracking">
+        UPDATE SHOP_ORDER SET courier = #{courier}, tracking_no = #{trackingNo}, upd_dt = NOW()
+         WHERE order_no = #{orderNo} AND order_status = 'SHIPPING'
+    </update>
+
+    <!-- 고객 반품신청: 배송완료 + 구매확정 전 + 배송완료 후 days 일 이내일 때만 -->
+    <update id="startReturn">
+        UPDATE SHOP_ORDER SET order_status = 'RETURNING', upd_dt = NOW()
+         WHERE order_no = #{orderNo}
+           AND order_status = 'DELIVERED'
+           AND purchase_confirm_yn = 'N'
+           AND delivered_dt &gt;= DATE_SUB(NOW(), INTERVAL #{days} DAY)
+    </update>
+
+    <!-- 고객 구매확정 -->
+    <update id="confirmPurchase">
+        UPDATE SHOP_ORDER SET purchase_confirm_yn = 'Y', confirm_dt = NOW(), upd_dt = NOW()
+         WHERE order_no = #{orderNo} AND order_status = 'DELIVERED' AND purchase_confirm_yn = 'N'
+    </update>
+
+    <!-- 자동 구매확정: 배송완료 후 days 일이 지난 주문 -->
+    <update id="autoConfirm">
+        UPDATE SHOP_ORDER SET purchase_confirm_yn = 'Y', confirm_dt = NOW(), upd_dt = NOW()
+         WHERE order_status = 'DELIVERED' AND purchase_confirm_yn = 'N'
+           AND delivered_dt &lt; DATE_SUB(NOW(), INTERVAL #{days} DAY)
+    </update>
+
+    <!-- 자동 입금전취소: 주문 후 days 일이 지나도록 입금하지 않은 주문 -->
+    <update id="autoCancelUnpaid">
+        UPDATE SHOP_ORDER SET order_status = 'UNPAID_CANCELED', cancel_dt = NOW(), upd_dt = NOW()
+         WHERE order_status = 'BEFORE_DEPOSIT'
+           AND order_dt &lt; DATE_SUB(NOW(), INTERVAL #{days} DAY)
+    </update>
+
+    <!-- 처리가 끝나지 않은 주문 수 (회원 탈퇴/삭제 전 확인) -->
+    <select id="countOpenOrders" resultType="long">
+        SELECT COUNT(*) FROM SHOP_ORDER
+         WHERE member_id = #{memberId}
+           AND order_status IN ('BEFORE_DEPOSIT', 'PREPARING', 'SHIPPING', 'CANCEL_REQUESTED', 'RETURNING')
+    </select>
+
+    <!-- ===================== 취소/반품 신청 (SHOP_ORDER_CLAIM) ===================== -->
+
+    <insert id="insertClaim" parameterType="OrderClaim" useGeneratedKeys="true" keyProperty="claimId" keyColumn="claim_id">
+        INSERT INTO SHOP_ORDER_CLAIM
+            (order_id, claim_type, reason_type, content, refund_amount, refund_bank, refund_account, refund_holder,
+             return_fee, fee_pay_method, fee_deposit_bank, fee_depositor_name, req_dt)
+        VALUES
+            (#{orderId}, #{claimType}, #{reasonType}, #{content}, #{refundAmount}, #{refundBank}, #{refundAccount}, #{refundHolder},
+             #{returnFee}, #{feePayMethod}, #{feeDepositBank}, #{feeDepositorName}, NOW())
+    </insert>
+
+    <insert id="insertClaimImage">
+        INSERT INTO SHOP_ORDER_CLAIM_IMAGE (claim_id, image_path, sort_no)
+        VALUES (#{claimId}, #{imagePath}, #{sortNo})
+    </insert>
+
+    <select id="selectClaims" resultType="OrderClaim">
+        SELECT claim_id, order_id, claim_type, reason_type, content, refund_amount,
+               refund_bank, refund_account, refund_holder,
+               return_fee, fee_pay_method, fee_deposit_bank, fee_depositor_name,
+               DATE_FORMAT(req_dt, '%Y-%m-%d %H:%i:%s') AS req_dt,
+               DATE_FORMAT(done_dt, '%Y-%m-%d %H:%i:%s') AS done_dt,
+               reject_reason,
+               DATE_FORMAT(reject_dt, '%Y-%m-%d %H:%i:%s') AS reject_dt
+          FROM SHOP_ORDER_CLAIM
+         WHERE order_id = #{orderId}
+         ORDER BY claim_id
+    </select>
+
+    <select id="selectClaimImages" resultType="string">
+        SELECT image_path FROM SHOP_ORDER_CLAIM_IMAGE WHERE claim_id = #{claimId} ORDER BY sort_no, image_id
+    </select>
+
+    <!-- 처리 대기 중인 신청서(완료/반품불가 아님)를 완료 처리 : 주문취소(환불완료) / 반품완료 -->
+    <update id="completeClaim">
+        UPDATE SHOP_ORDER_CLAIM SET done_dt = NOW()
+         WHERE order_id = #{orderId} AND done_dt IS NULL AND reject_dt IS NULL
+    </update>
+
+    <!-- 처리 대기 중인 반품 신청서를 반품불가(거절) 처리 -->
+    <update id="rejectClaim">
+        UPDATE SHOP_ORDER_CLAIM SET reject_reason = #{reason}, reject_dt = NOW()
+         WHERE order_id = #{orderId} AND done_dt IS NULL AND reject_dt IS NULL
+    </update>
+
+    <!-- 반품신청: 고른 상품들을 '반품처리중'으로 표시하고 신청서 번호를 연결. 정상(NORMAL) 상품만 바뀜 -->
+    <update id="markItemsReturning">
+        UPDATE SHOP_ORDER_ITEM SET item_status = 'RETURNING', claim_id = #{claimId}
+         WHERE order_id = #{orderId} AND item_status = 'NORMAL'
+           AND item_id IN
+        <foreach collection="itemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <!-- 반품처리중인 상품들의 결과 반영 : RETURNED(반품완료) / RETURN_REJECTED(반품불가) -->
+    <update id="finishReturningItems">
+        UPDATE SHOP_ORDER_ITEM SET item_status = #{status}
+         WHERE order_id = #{orderId} AND item_status = 'RETURNING'
+    </update>
+
+</mapper>

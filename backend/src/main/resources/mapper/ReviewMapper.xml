@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.shop.mapper.ReviewMapper">
+
+    <sql id="cols">
+        r.review_id, r.order_item_id, r.product_id, i.product_name, r.member_id, r.content, r.image_path,
+        DATE_FORMAT(r.reg_dt, '%Y-%m-%d %H:%i:%s') AS reg_dt
+    </sql>
+
+    <select id="selectItemForReview" resultType="map">
+        SELECT i.item_id AS itemId, i.product_id AS productId, o.member_id AS memberId, o.order_status AS orderStatus, i.item_status AS itemStatus
+          FROM SHOP_ORDER_ITEM i JOIN SHOP_ORDER o ON o.order_id = i.order_id
+         WHERE i.item_id = #{itemId}
+    </select>
+
+    <insert id="insert" parameterType="Review" useGeneratedKeys="true" keyProperty="reviewId" keyColumn="review_id">
+        INSERT INTO SHOP_REVIEW (order_item_id, product_id, member_id, content, image_path, reg_dt)
+        VALUES (#{orderItemId}, #{productId}, #{memberId}, #{content}, #{imagePath}, NOW())
+    </insert>
+
+    <select id="selectById" resultType="Review">
+        SELECT <include refid="cols"/> FROM SHOP_REVIEW r JOIN SHOP_ORDER_ITEM i ON i.item_id = r.order_item_id
+         WHERE r.review_id = #{id}
+    </select>
+
+    <select id="selectByProduct" resultType="Review">
+        SELECT <include refid="cols"/> FROM SHOP_REVIEW r JOIN SHOP_ORDER_ITEM i ON i.item_id = r.order_item_id
+         WHERE r.product_id = #{productId}
+         ORDER BY r.review_id DESC LIMIT #{limit}
+    </select>
+
+    <select id="selectBoard" resultType="Review">
+        SELECT <include refid="cols"/> FROM SHOP_REVIEW r JOIN SHOP_ORDER_ITEM i ON i.item_id = r.order_item_id
+         ORDER BY r.review_id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countBoard" resultType="long">SELECT COUNT(*) FROM SHOP_REVIEW</select>
+    
+</mapper>

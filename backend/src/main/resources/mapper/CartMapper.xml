@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.shop.mapper.CartMapper">
+
+    <select id="selectByMember" resultType="CartItem">
+        SELECT c.product_id, c.qty, p.name, p.price, p.image_path, p.status
+          FROM SHOP_CART c JOIN SHOP_PRODUCT p ON p.product_id = c.product_id
+         WHERE c.member_id = #{memberId}
+           AND p.status != 'DELETED'   <!-- 삭제된 상품은 장바구니에서도 숨김 -->
+         ORDER BY c.cart_id
+    </select>
+
+    <insert id="upsert">
+        INSERT INTO SHOP_CART (member_id, product_id, qty, reg_dt)
+        VALUES (#{memberId}, #{productId}, #{qty}, NOW())
+        ON DUPLICATE KEY UPDATE qty = LEAST(qty + #{qty}, 99)
+    </insert>
+
+    <update id="updateQty">
+        UPDATE SHOP_CART SET qty = #{qty} WHERE member_id = #{memberId} AND product_id = #{productId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM SHOP_CART WHERE member_id = #{memberId} AND product_id = #{productId}
+    </delete>
+
+    <delete id="deleteMany">
+        DELETE FROM SHOP_CART WHERE member_id = #{memberId} AND product_id IN
+        <foreach collection="productIds" item="pid" open="(" separator="," close=")">#{pid}</foreach>
+    </delete>
+    
+</mapper>

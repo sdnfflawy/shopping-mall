@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.shop.mapper.NoticeMapper">
+
+    <!-- 대표 게시글을 맨 위로, 나머지는 최신순. seq_no 는 전체 글 중 몇 번째 글인지(오래된 글이 1번) -->
+    <select id="selectList" resultType="Notice">
+        SELECT n.notice_id, n.title, n.featured_yn,
+               DATE_FORMAT(n.reg_dt, '%Y-%m-%d %H:%i:%s') AS reg_dt,
+               (SELECT COUNT(*) FROM SHOP_NOTICE n2 WHERE n2.notice_id &lt;= n.notice_id) AS seq_no
+          FROM SHOP_NOTICE n
+         ORDER BY n.featured_yn DESC, n.notice_id DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">SELECT COUNT(*) FROM SHOP_NOTICE</select>
+
+    <select id="selectById" resultType="Notice">
+        SELECT notice_id, title, content, featured_yn,
+               DATE_FORMAT(reg_dt, '%Y-%m-%d %H:%i:%s') AS reg_dt,
+               DATE_FORMAT(upd_dt, '%Y-%m-%d %H:%i:%s') AS upd_dt
+          FROM SHOP_NOTICE WHERE notice_id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="Notice" useGeneratedKeys="true" keyProperty="noticeId" keyColumn="notice_id">
+        INSERT INTO SHOP_NOTICE (title, content, featured_yn, reg_dt) VALUES (#{title}, #{content}, 'N', NOW())
+    </insert>
+
+    <update id="update" parameterType="Notice">
+        UPDATE SHOP_NOTICE SET title = #{title}, content = #{content}, upd_dt = NOW() WHERE notice_id = #{noticeId}
+    </update>
+
+    <update id="clearFeatured">UPDATE SHOP_NOTICE SET featured_yn = 'N' WHERE featured_yn = 'Y'</update>
+
+    <update id="setFeatured">UPDATE SHOP_NOTICE SET featured_yn = #{yn} WHERE notice_id = #{id}</update>
+
+    <delete id="deleteByIds">
+        DELETE FROM SHOP_NOTICE WHERE notice_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+    
+</mapper>

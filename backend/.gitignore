@@ -1,0 +1,10 @@
+target/
+uploads/
+logs/
+.classpath
+.project
+.settings/
+.metadata/
+# 접속 비밀번호가 들어가는 설정 파일은 Git에 올리지 않습니다 (.example 만 올림)
+config/application-*.yml
+src/main/resources/application-local.yml

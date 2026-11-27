@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.shop.mapper.InquiryMapper">
+
+    <select id="selectList" resultType="Inquiry">
+        SELECT q.inquiry_id, q.member_id, q.title,
+               DATE_FORMAT(q.reg_dt, '%Y-%m-%d %H:%i:%s') AS reg_dt,
+               CASE WHEN q.answer IS NULL THEN 'N' ELSE 'Y' END AS answered_yn,
+               (SELECT COUNT(*) FROM SHOP_INQUIRY q2 WHERE q2.inquiry_id &lt;= q.inquiry_id) AS seq_no
+          FROM SHOP_INQUIRY q
+         ORDER BY q.inquiry_id DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">SELECT COUNT(*) FROM SHOP_INQUIRY</select>
+
+    <select id="countUnanswered" resultType="long">SELECT COUNT(*) FROM SHOP_INQUIRY WHERE answer IS NULL</select>
+
+    <select id="selectById" resultType="Inquiry">
+        SELECT inquiry_id, member_id, title, content, answer,
+               DATE_FORMAT(answer_dt, '%Y-%m-%d %H:%i:%s') AS answer_dt,
+               DATE_FORMAT(reg_dt, '%Y-%m-%d %H:%i:%s') AS reg_dt,
+               CASE WHEN answer IS NULL THEN 'N' ELSE 'Y' END AS answered_yn
+          FROM SHOP_INQUIRY WHERE inquiry_id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="Inquiry" useGeneratedKeys="true" keyProperty="inquiryId" keyColumn="inquiry_id">
+        INSERT INTO SHOP_INQUIRY (member_id, title, content, reg_dt) VALUES (#{memberId}, #{title}, #{content}, NOW())
+    </insert>
+
+    <update id="update" parameterType="Inquiry">
+        UPDATE SHOP_INQUIRY SET title = #{title}, content = #{content} WHERE inquiry_id = #{inquiryId}
+    </update>
+
+    <update id="answer">
+        UPDATE SHOP_INQUIRY SET answer = #{answer}, answer_dt = NOW() WHERE inquiry_id = #{id}
+    </update>
+    
+</mapper>

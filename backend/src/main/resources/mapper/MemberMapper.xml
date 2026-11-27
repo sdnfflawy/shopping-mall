@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.shop.mapper.MemberMapper">
+
+    <sql id="cols">
+        member_id, password, name, carrier, phone, email, zip, addr, addr_detail, refund_bank, refund_account, refund_holder, role, status,
+        DATE_FORMAT(reg_dt, '%Y-%m-%d %H:%i:%s') AS reg_dt,
+        DATE_FORMAT(upd_dt, '%Y-%m-%d %H:%i:%s') AS upd_dt,
+        DATE_FORMAT(withdraw_dt, '%Y-%m-%d %H:%i:%s') AS withdraw_dt
+    </sql>
+
+    <sql id="listWhere">
+        WHERE role = 'USER'
+          AND status != 'DELETED'   <!-- 관리자가 삭제한 고객은 관리자 화면에도 보이지 않음 -->
+        <if test="q != null and q != ''">
+            <choose>
+                <when test="qtype == 'name'">AND name LIKE CONCAT('%', #{q}, '%')</when>
+                <otherwise>AND member_id LIKE CONCAT('%', #{q}, '%')</otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <select id="selectById" resultType="Member">
+        SELECT <include refid="cols"/> FROM SHOP_MEMBER WHERE member_id = #{memberId}
+    </select>
+
+    <insert id="insert" parameterType="Member">
+        INSERT INTO SHOP_MEMBER (member_id, password, name, carrier, phone, email, zip, addr, addr_detail, refund_bank, refund_account, refund_holder, role, status, reg_dt)
+        VALUES (#{memberId}, #{password}, #{name}, #{carrier}, #{phone}, #{email}, #{zip}, #{addr}, #{addrDetail}, #{refundBank}, #{refundAccount}, #{refundHolder}, #{role}, #{status}, NOW())
+    </insert>
+
+    <update id="updateProfile" parameterType="Member">
+        UPDATE SHOP_MEMBER
+           SET password = #{password}, carrier = #{carrier}, phone = #{phone}, email = #{email},
+               zip = #{zip}, addr = #{addr}, addr_detail = #{addrDetail},
+               refund_bank = #{refundBank}, refund_account = #{refundAccount}, refund_holder = #{refundHolder}, upd_dt = NOW()
+         WHERE member_id = #{memberId}
+    </update>
+
+    <update id="withdraw">
+        UPDATE SHOP_MEMBER SET status = 'WITHDRAWN', withdraw_dt = NOW()
+         WHERE member_id = #{memberId} AND role = 'USER'
+    </update>
+
+    <!-- 관리자 고객 삭제: 데이터는 남기고 상태만 DELETED 로 변경 (고객 본인 탈퇴 WITHDRAWN 과 구분) -->
+    <update id="adminDelete">
+        UPDATE SHOP_MEMBER SET status = 'DELETED', upd_dt = NOW()
+         WHERE member_id = #{memberId} AND role = 'USER'
+    </update>
+
+    <select id="selectList" resultType="Member">
+        SELECT <include refid="cols"/> FROM SHOP_MEMBER
+        <include refid="listWhere"/>
+        ORDER BY reg_dt DESC, member_id
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(*) FROM SHOP_MEMBER <include refid="listWhere"/>
+    </select>
+
+    <select id="countByStatus" resultType="map">
+        SELECT status AS status, COUNT(*) AS cnt FROM SHOP_MEMBER WHERE role = 'USER' AND status != 'DELETED' GROUP BY status
+    </select>
+    
+</mapper>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.shop.mapper.BannerMapper">
+
+    <sql id="cols">
+        banner_id, image_path, title, link_url, sort_no, active_yn,
+        DATE_FORMAT(reg_dt, '%Y-%m-%d %H:%i:%s') AS reg_dt
+    </sql>
+
+    <select id="selectActive" resultType="Banner">
+        SELECT <include refid="cols"/> FROM SHOP_BANNER WHERE active_yn = 'Y' ORDER BY sort_no, banner_id
+    </select>
+
+    <select id="selectAll" resultType="Banner">
+        SELECT <include refid="cols"/> FROM SHOP_BANNER ORDER BY sort_no, banner_id
+    </select>
+
+    <select id="selectById" resultType="Banner">
+        SELECT <include refid="cols"/> FROM SHOP_BANNER WHERE banner_id = #{id}
+    </select>
+
+    <select id="count" resultType="int">SELECT COUNT(*) FROM SHOP_BANNER</select>
+
+    <select id="maxSort" resultType="int">SELECT IFNULL(MAX(sort_no), 0) FROM SHOP_BANNER</select>
+
+    <insert id="insert" parameterType="Banner" useGeneratedKeys="true" keyProperty="bannerId" keyColumn="banner_id">
+        INSERT INTO SHOP_BANNER (image_path, title, link_url, sort_no, active_yn, reg_dt)
+        VALUES (#{imagePath}, #{title}, #{linkUrl}, #{sortNo}, #{activeYn}, NOW())
+    </insert>
+
+    <update id="update" parameterType="Banner">
+        UPDATE SHOP_BANNER
+           SET image_path = #{imagePath}, title = #{title}, link_url = #{linkUrl}, active_yn = #{activeYn}
+         WHERE banner_id = #{bannerId}
+    </update>
+
+    <delete id="delete">DELETE FROM SHOP_BANNER WHERE banner_id = #{id}</delete>
+
+    <update id="updateSort">UPDATE SHOP_BANNER SET sort_no = #{sortNo} WHERE banner_id = #{id}</update>
+</mapper>
