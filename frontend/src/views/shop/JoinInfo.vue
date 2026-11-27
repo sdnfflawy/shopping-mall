@@ -6,7 +6,7 @@
       <div class="form-row"><label class="lb">아이디<i class="req">*</i></label>
         <div class="ctl">
           <div class="inline">
-            <input v-model.trim="f.memberId" type="text" maxlength="20" placeholder="영문 소문자+숫자 4~20자" @input="idState = ''" />
+            <input v-model.trim="f.memberId" type="text" maxlength="20" placeholder="영문 소문자+숫자 5~20자" @input="idState = ''" />
             <button class="btn" @click="checkId">중복확인</button>
           </div>
           <span v-if="idState === 'ok'" class="ok">사용할 수 있는 아이디입니다.</span>
@@ -22,7 +22,14 @@
       <div class="form-row"><label class="lb">주소<i class="req">*</i></label>
         <AddressFields :zip.sync="f.zip" :addr.sync="f.addr" :addrDetail.sync="f.addrDetail" /></div>
       <div class="form-row"><label class="lb">휴대전화<i class="req">*</i></label>
-        <div class="ctl"><input :value="f.phone" type="text" maxlength="13" placeholder="010-0000-0000" @input="f.phone = fmtPhone($event.target.value)" /></div></div>
+        <div class="ctl">
+          <div class="inline">
+            <input :value="f.phone" type="text" maxlength="13" placeholder="010-0000-0000" @input="f.phone = fmtPhone($event.target.value); phoneState = ''" />
+            <button class="btn" @click="checkPhone">중복확인</button>
+          </div>
+          <span v-if="phoneState === 'ok'" class="ok">사용할 수 있는 전화번호입니다.</span>
+          <span v-if="phoneState === 'dup'" class="err">이미 가입된 전화번호입니다. <router-link to="/find-id">아이디 찾기</router-link></span>
+        </div></div>
       <div class="form-row"><label class="lb">통신사<i class="req">*</i></label>
         <div class="radios"><label v-for="c in carriers" :key="c[0]"><input v-model="f.carrier" type="radio" :value="c[0]" /> {{ c[1] }}</label></div></div>
       <div class="form-row"><label class="lb">이메일</label>
@@ -32,6 +39,7 @@
         <router-link to="/" class="btn">취소</router-link>
         <button class="btn primary" :disabled="busy" @click="submit">가입하기</button>
       </div>
+      <p class="center muted" style="font-size:13px;margin:14px 0 0">이미 가입하셨나요? <router-link to="/find-id">아이디 찾기</router-link></p>
     </div>
   </div>
 </template>
@@ -52,15 +60,19 @@ export default {
   data() {
     return {
       f: { memberId: '', password: '', name: '', carrier: '', phone: '', email: '', zip: '', addr: '', addrDetail: '' },
-      pw2: '', idState: '', busy: false, carriers: CARRIERS
+      pw2: '', idState: '', phoneState: '', busy: false, carriers: CARRIERS
     };
   },
   created() { if (!join.agreed) this.$router.replace('/join'); },
   methods: {
     fmtPhone,
     checkId() {
-      if (!/^[a-z0-9]{4,20}$/.test(this.f.memberId)) { alert('아이디는 영문 소문자와 숫자 4~20자로 입력하세요.'); return; }
+      if (!/^[a-z0-9]{5,20}$/.test(this.f.memberId)) { alert('아이디는 영문 소문자와 숫자 5~20자로 입력하세요.'); return; }
       get('/auth/check-id', { memberId: this.f.memberId }).then(ok => { this.idState = ok ? 'ok' : 'dup'; }).catch(e => alert(e.message));
+    },
+    checkPhone() {
+      if (!validPhone(this.f.phone)) { alert('휴대전화 번호를 올바르게 입력하세요.'); return; }
+      get('/auth/check-phone', { phone: this.f.phone }).then(ok => { this.phoneState = ok ? 'ok' : 'dup'; }).catch(e => alert(e.message));
     },
     submit() {
       const f = this.f;
@@ -78,11 +90,13 @@ export default {
         return alert(missing.join(', ') + josa(last) + ' 입력해야 합니다.');
       }
       // 2) 입력은 했지만 형식이 틀린 경우
-      if (!/^[a-z0-9]{4,20}$/.test(f.memberId)) return alert('아이디는 영문 소문자와 숫자 4~20자로 입력하세요.');
+      if (!/^[a-z0-9]{5,20}$/.test(f.memberId)) return alert('아이디는 영문 소문자와 숫자 5~20자로 입력하세요.');
       if (this.idState !== 'ok') return alert('아이디 중복확인을 해주세요.');
       if (!validPassword(f.password)) return alert('비밀번호는 영문과 숫자를 포함해 8~20자로 입력하세요.');
       if (f.password !== this.pw2) return alert('비밀번호 확인이 일치하지 않습니다.');
       if (!validPhone(f.phone)) return alert('휴대전화 번호를 올바르게 입력하세요.');
+      if (this.phoneState === 'dup') return alert('이미 가입된 전화번호입니다.');
+      if (this.phoneState !== 'ok') return alert('휴대전화 중복확인을 해주세요.');
       if (f.email && !validEmail(f.email)) return alert('이메일 형식이 올바르지 않습니다. (이메일은 입력하지 않아도 됩니다)');
       this.busy = true;
       post('/auth/join', f)

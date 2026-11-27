@@ -20,6 +20,7 @@ const routes = [
       { path: 'join', component: S('JoinAgree') },
       { path: 'join/info', component: S('JoinInfo') },
       { path: 'join/done', component: S('JoinDone') },
+      { path: 'find-id', component: S('FindId') },
       { path: 'me/edit', component: S('MemberModify'), meta: { auth: true } },
       { path: 'mypage', component: S('MyPage'), meta: { auth: true } },
       { path: 'orders', component: S('OrderHistory'), meta: { auth: true } },

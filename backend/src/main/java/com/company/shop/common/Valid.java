@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 /** 입력값 검증/변환 도우미 (서버에서 반드시 다시 검사합니다. 화면 검사만 믿으면 안 됩니다) */
 public final class Valid {
     
-    private static final Pattern ID = Pattern.compile("^[a-z0-9]{4,20}$");
+    private static final Pattern ID = Pattern.compile("^[a-z0-9]{5,20}$");
     private static final Pattern EMAIL = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
     /** 환불계좌 은행 목록 (화면 드롭다운: frontend/src/utils/format.js 의 REFUND_BANKS 와 같은 순서·이름) */
@@ -22,7 +22,7 @@ public final class Valid {
     public static String memberId(String v) {
         String s = v == null ? "" : v.trim();
         if (!ID.matcher(s).matches()) {
-            throw new BizException("아이디는 영문 소문자와 숫자 4~20자로 입력하세요.");
+            throw new BizException("아이디는 영문 소문자와 숫자 5~20자로 입력하세요.");
         }
         return s;
     }

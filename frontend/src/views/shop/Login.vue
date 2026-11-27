@@ -9,7 +9,7 @@
       <p v-if="msg" class="err center">{{ msg }}</p>
       <button class="btn primary block" :disabled="busy" @click="submit">로그인</button>
       <p class="center muted" style="margin:14px 0 0">
-        <a href="javascript:;" @click="soon">아이디 찾기</a> &nbsp;|&nbsp; <a href="javascript:;" @click="soon">비밀번호 찾기</a>
+        <router-link to="/find-id">아이디 찾기</router-link> &nbsp;|&nbsp; <a href="javascript:;" @click="soon">비밀번호 찾기</a>
       </p>
       <router-link to="/join" class="btn block mt center" style="display:block">회원가입</router-link>
     </div>

@@ -7,11 +7,12 @@
         아래 환불계좌를 입력하고 [회원정보수정]을 누르면 주문상세 화면으로 돌아갑니다.
       </div>
       <div class="form-row"><label class="lb">아이디</label><div class="ctl"><input :value="f.memberId" type="text" disabled /></div></div>
-      <div class="form-row"><label class="lb">비밀번호<i class="req">*</i></label>
-        <div class="ctl"><input v-model="f.password" type="password" maxlength="20" autocomplete="new-password" placeholder="비밀번호 입력 (변경하지 않으려면 기존 비밀번호)" /></div></div>
-      <div class="form-row"><label class="lb">비밀번호 확인<i class="req">*</i></label>
-        <div class="ctl"><input v-model="pw2" type="password" maxlength="20" autocomplete="new-password" />
-          <span v-if="pw2 && f.password !== pw2" class="err">비밀번호가 일치하지 않습니다.</span></div></div>
+      <div class="form-row"><label class="lb">새 비밀번호</label>
+        <div class="ctl"><input v-model="f.password" type="password" maxlength="20" autocomplete="new-password" placeholder="변경할 때만 입력 (영문+숫자 8~20자)" /></div></div>
+      <div class="form-row"><label class="lb">새 비밀번호 확인</label>
+        <div class="ctl"><input v-model="pw2" type="password" maxlength="20" autocomplete="new-password" placeholder="변경할 때만 입력" />
+          <span v-if="pw2 && f.password !== pw2" class="err">비밀번호가 일치하지 않습니다.</span>
+          <span class="muted" style="font-size:12px">비밀번호를 바꾸지 않으려면 비워 두세요.</span></div></div>
       <div class="form-row"><label class="lb">이름</label><div class="ctl"><input :value="f.name" type="text" disabled /></div></div>
       <div class="form-row"><label class="lb">주소<i class="req">*</i></label>
         <AddressFields :zip.sync="f.zip" :addr.sync="f.addr" :addrDetail.sync="f.addrDetail" /></div>
@@ -38,19 +39,27 @@
         </div>
       </div>
     </div>
+
+    <!-- 회원탈퇴: 현재 비밀번호 확인용 팝업 -->
+    <Modal v-if="wd" title="회원탈퇴" width="420px" @close="wd = null">
+      <p style="margin-top:0">탈퇴하려면 현재 비밀번호를 입력하세요.</p>
+      <input v-model="wd.password" type="password" maxlength="20" autocomplete="current-password" placeholder="현재 비밀번호" @keyup.enter="doWithdraw" />
+      <template slot="footer"><button class="btn danger" @click="doWithdraw">탈퇴하기</button><button class="btn" @click="wd = null">취소</button></template>
+    </Modal>
   </div>
 </template>
 
 <script>
 import AddressFields from '../../components/AddressFields.vue';
+import Modal from '../../components/Modal.vue';
 import { auth } from '../../store/auth';
 import { get, put, post } from '../../api';
 import { CARRIERS, REFUND_BANKS, fmtPhone, validPhone, validEmail, validPassword } from '../../utils/format';
 
 export default {
   name: 'MemberModify',
-  components: { AddressFields },
-  data() { return { f: null, pw2: '', busy: false, carriers: CARRIERS, banks: REFUND_BANKS }; },
+  components: { AddressFields, Modal },
+  data() { return { f: null, pw2: '', busy: false, wd: null, carriers: CARRIERS, banks: REFUND_BANKS }; },
   computed: {
     // 주문상세에서 "환불계좌가 없습니다" 안내를 받고 넘어온 경우 ( /me/edit?redirect=/orders/주문번호 )
     redirect() { const r = this.$route.query.redirect; return r && r.charAt(0) === '/' ? r : ''; },
@@ -67,15 +76,17 @@ export default {
   },
   methods: {
     fmtPhone,
+    // 새 비밀번호: 둘 다 비어 있으면 "변경 안 함". 하나라도 입력했으면 둘 다 입력 + 일치 + 규칙 검사
     pwCheck() {
-      if (!this.f.password || !this.pw2) { alert('비밀번호와 비밀번호 확인을 입력하세요.'); return false; }
-      if (this.f.password !== this.pw2) { alert('비밀번호 확인이 일치하지 않습니다.'); return false; }
+      if (!this.f.password && !this.pw2) return true;
+      if (!this.f.password || !this.pw2) { alert('새 비밀번호와 새 비밀번호 확인을 모두 입력하세요.'); return false; }
+      if (this.f.password !== this.pw2) { alert('새 비밀번호 확인이 일치하지 않습니다.'); return false; }
+      if (!validPassword(this.f.password)) { alert('비밀번호는 영문과 숫자를 포함해 8~20자로 입력하세요.'); return false; }
       return true;
     },
     save() {
       const f = this.f;
       if (!this.pwCheck()) return;
-      if (!validPassword(f.password)) return alert('비밀번호는 영문과 숫자를 포함해 8~20자로 입력하세요.');
       if (!f.zip || !f.addr) return alert('주소검색으로 주소를 입력하세요.');
       if (!validPhone(f.phone)) return alert('휴대전화 번호를 올바르게 입력하세요.');
       if (!f.carrier) return alert('통신사를 선택하세요.');
@@ -89,15 +100,18 @@ export default {
         return alert('환불계좌 은행, 계좌번호, 예금주를 입력하세요.');
       }
       const body = Object.assign({}, f, f.refundBank || f.refundAccount ? {} : { refundHolder: '' });
+      if (!body.password) delete body.password;      // 비밀번호를 비워 두면 서버로 보내지 않음 → 기존 비밀번호 유지
       this.busy = true;
       put('/members/me', body).then(() => { alert('회원 정보가 수정되었습니다.'); this.$router.push(this.redirect || '/'); })
         .catch(e => alert(e.message)).then(() => { this.busy = false; });
     },
-    withdraw() {
-      if (!this.pwCheck()) return;
+    // 회원탈퇴는 본인 확인을 위해 "현재 비밀번호"를 팝업에서 따로 입력받음
+    withdraw() { this.wd = { password: '' }; },
+    doWithdraw() {
+      if (!this.wd.password) return alert('현재 비밀번호를 입력하세요.');
       if (!confirm('정말 탈퇴하시겠습니까?')) return;
-      post('/members/me/withdraw', { password: this.f.password })
-        .then(() => { alert('탈퇴되었습니다.'); auth.user = null; this.$router.push('/'); })
+      post('/members/me/withdraw', { password: this.wd.password })
+        .then(() => { this.wd = null; alert('탈퇴되었습니다.'); auth.user = null; this.$router.push('/'); })
         .catch(e => alert(e.message));
     }
   }

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -57,6 +58,18 @@ public class AuthController {
     @GetMapping("/auth/check-id")
     public ApiResponse<Boolean> checkId(@RequestParam String memberId) {
         return ApiResponse.ok(memberService.isAvailable(memberId));
+    }
+
+    /** 휴대전화 중복확인: true 면 사용 가능, false 면 이미 가입된 번호 */
+    @GetMapping("/auth/check-phone")
+    public ApiResponse<Boolean> checkPhone(@RequestParam String phone) {
+        return ApiResponse.ok(memberService.isPhoneAvailable(phone));
+    }
+
+    /** 아이디 찾기: { name, phone } → [{ memberId: "shop******", regDt: "2026-11-27" }] */
+    @PostMapping("/auth/find-id")
+    public ApiResponse<List<Map<String, Object>>> findId(@RequestBody Member m) {
+        return ApiResponse.ok(memberService.findId(m.getName(), m.getPhone()));
     }
 
     @GetMapping("/members/me")

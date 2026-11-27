@@ -46,6 +46,7 @@ public class AuthInterceptor implements HandlerInterceptor {
     private boolean isPublic(String method, String uri) {
         if (uri.equals("/api/auth/login") || uri.equals("/api/auth/logout") || uri.equals("/api/auth/join")
                 || uri.equals("/api/auth/check-id") || uri.equals("/api/auth/me")
+                || uri.equals("/api/auth/check-phone") || uri.equals("/api/auth/find-id")
                 || uri.equals("/api/main") || uri.equals("/api/config")) {
             return true;
         }

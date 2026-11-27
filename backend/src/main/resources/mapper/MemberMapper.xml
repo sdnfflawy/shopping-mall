@@ -62,5 +62,25 @@
     <select id="countByStatus" resultType="map">
         SELECT status AS status, COUNT(*) AS cnt FROM SHOP_MEMBER WHERE role = 'USER' AND status != 'DELETED' GROUP BY status
     </select>
+
+    <!-- 휴대전화 중복 검사: 탈퇴(WITHDRAWN)/삭제(DELETED)된 회원의 번호는 다시 가입할 수 있도록 ACTIVE 만 셉니다 -->
+    <select id="countActiveByPhone" resultType="int">
+        SELECT COUNT(*) FROM SHOP_MEMBER
+         WHERE phone = #{phone}
+           AND status = 'ACTIVE'
+        <if test="excludeMemberId != null">
+           AND member_id != #{excludeMemberId}
+        </if>
+    </select>
+
+    <!-- 아이디 찾기: 이름 + 휴대전화 일치, 정상 일반회원만 -->
+    <select id="selectActiveByNameAndPhone" resultType="Member">
+        SELECT <include refid="cols"/> FROM SHOP_MEMBER
+         WHERE name = #{name}
+           AND phone = #{phone}
+           AND status = 'ACTIVE'
+           AND role = 'USER'
+         ORDER BY reg_dt
+    </select>
     
-</mapper>
+</mapper>

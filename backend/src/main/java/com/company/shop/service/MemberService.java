@@ -11,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,18 +37,27 @@ public class MemberService {
         return mapper.selectById(Valid.memberId(memberId)) == null;
     }
 
+    /** 휴대전화 사용 가능 여부 (명의 1명당 번호 1개). 탈퇴/삭제된 회원의 번호는 다시 쓸 수 있습니다. */
+    public boolean isPhoneAvailable(String phone) {
+        return mapper.countActiveByPhone(Valid.phone(phone), null) == 0;
+    }
+
     @Transactional
     public Map<String, Object> join(Member in) {
         String id = Valid.memberId(in.getMemberId());
         if (mapper.selectById(id) != null) {
             throw new BizException("이미 사용 중인 아이디입니다.");
         }
+        String phone = Valid.phone(in.getPhone());
+        if (mapper.countActiveByPhone(phone, null) > 0) {
+            throw new BizException("이미 가입된 전화번호입니다.");
+        }
         Member m = new Member();
         m.setMemberId(id);
         m.setPassword(encoder.encode(Valid.password(in.getPassword())));
         m.setName(Valid.required(in.getName(), "이름", 50));
         m.setCarrier(Valid.carrier(in.getCarrier()));
-        m.setPhone(Valid.phone(in.getPhone()));
+        m.setPhone(phone);
         m.setEmail(Valid.emailOptional(in.getEmail()));      // 이메일은 선택 입력
         m.setZip(Valid.required(in.getZip(), "우편번호", 10));
         m.setAddr(Valid.required(in.getAddr(), "주소", 200));
@@ -60,6 +70,39 @@ public class MemberService {
         r.put("name", m.getName());
         r.put("phone", m.getPhone());       // 가입완료 화면: 이메일 대신 전화번호 표시
         return r;
+    }
+
+    /**
+     * 아이디 찾기: 가입 때 입력한 이름 + 휴대전화로 아이디를 찾습니다.
+     * 아이디는 앞 4글자만 보여주고 나머지는 * 로 가립니다. (예: shopuser01 → shop******)
+     */
+    public List<Map<String, Object>> findId(String name, String phone) {
+        String n = Valid.required(name, "이름", 50);
+        String p = Valid.phone(phone);
+        List<Member> found = mapper.selectActiveByNameAndPhone(n, p);
+        if (found.isEmpty()) {
+            throw new BizException("입력하신 정보와 일치하는 회원이 없습니다.");
+        }
+        List<Map<String, Object>> r = new ArrayList<Map<String, Object>>();
+        for (Member m : found) {
+            Map<String, Object> row = new LinkedHashMap<String, Object>();
+            row.put("memberId", maskId(m.getMemberId()));
+            row.put("regDt", m.getRegDt() == null ? null : m.getRegDt().substring(0, 10));   // 가입일 (yyyy-MM-dd)
+            r.add(row);
+        }
+        return r;
+    }
+
+    /** 앞 4글자만 남기고 나머지는 * 로 가림 */
+    private static String maskId(String id) {
+        if (id == null || id.length() <= 4) {
+            return id;
+        }
+        StringBuilder sb = new StringBuilder(id.substring(0, 4));
+        for (int i = 4; i < id.length(); i++) {
+            sb.append('*');
+        }
+        return sb.toString();
     }
 
     public SessionUser login(String memberId, String password) {
@@ -79,13 +122,19 @@ public class MemberService {
         return m;
     }
 
-    /** 내정보수정: 아이디/이름은 변경 불가. 비밀번호 입력은 필수(화면 규칙과 동일하게 서버도 검사) */
+    /** 내정보수정: 아이디/이름은 변경 불가. 비밀번호는 새 비밀번호를 입력한 경우에만 변경(비어 있으면 기존 비밀번호 유지) */
     @Transactional
     public void updateProfile(String memberId, Member in) {
-        Member m = profile(memberId);
-        m.setPassword(encoder.encode(Valid.password(in.getPassword())));
+        Member m = profile(memberId);   // m.password 에는 DB의 기존(암호화된) 비밀번호가 들어 있음
+        if (in.getPassword() != null && !in.getPassword().isEmpty()) {
+            m.setPassword(encoder.encode(Valid.password(in.getPassword())));
+        }
         m.setCarrier(Valid.carrier(in.getCarrier()));
-        m.setPhone(Valid.phone(in.getPhone()));
+        String phone = Valid.phone(in.getPhone());
+        if (mapper.countActiveByPhone(phone, memberId) > 0) {   // 본인 번호는 제외하고 다른 회원과 겹치는지 검사
+            throw new BizException("이미 가입된 전화번호입니다.");
+        }
+        m.setPhone(phone);
         m.setEmail(Valid.emailOptional(in.getEmail()));      // 이메일은 선택 입력
         m.setZip(Valid.required(in.getZip(), "우편번호", 10));
         m.setAddr(Valid.required(in.getAddr(), "주소", 200));
@@ -151,4 +200,4 @@ public class MemberService {
         }
     }
 
-}
+}
