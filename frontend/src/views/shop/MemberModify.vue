@@ -26,7 +26,7 @@
         <div class="ctl"><select v-model="f.refundBank"><option value="">-- 은행 선택 --</option>
           <option v-for="b in banks" :key="b" :value="b">{{ b }}</option></select></div></div>
       <div class="form-row"><label class="lb">환불계좌번호</label>
-        <div class="ctl"><input v-model.trim="f.refundAccount" type="text" maxlength="30" placeholder="숫자만 입력 ('-' 가능)" /></div></div>
+        <div class="ctl"><input v-model.trim="f.refundAccount" type="text" maxlength="30" placeholder="숫자만 입력" /></div></div>
       <div class="form-row"><label class="lb">예금주</label>
         <div class="ctl"><input v-model.trim="f.refundHolder" type="text" maxlength="50" placeholder="통장에 적힌 예금주 이름" />
           <span class="muted" style="font-size:12px">환불계좌는 선택 입력입니다. 주문 취소(입금 후)/반품 때 이 계좌로 환불됩니다. 이미 신청한 취소/반품은 신청 당시 계좌로 환불됩니다.</span></div></div>
