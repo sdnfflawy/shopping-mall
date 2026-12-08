@@ -10,7 +10,7 @@
     <sql id="adminWhere">
         WHERE status != 'DELETED'   <!-- 삭제한 상품은 관리자 목록에도 표시하지 않음 -->
         <if test="from != null and from != ''">AND reg_dt &gt;= STR_TO_DATE(#{from}, '%Y-%m-%d')</if>
-        <if test="to != null and to != ''">AND reg_dt &lt; DATE_ADD(STR_TO_DATE(#{to}, '%Y-%m-%d'), INTERVAL 1 DAY)</if>
+        <if test="to != null and to != ''">AND reg_dt &lt; DATE_ADD(aSTR_TO_DATE(#{to}, '%Y-%m-%d'), INTERVAL 1 DAY)</if>
         <if test="status != null and status != ''">AND status = #{status}</if>
         <if test="q != null and q != ''">
             <choose>

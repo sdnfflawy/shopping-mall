@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -169,12 +170,46 @@ public class MemberService {
     }
 
     // ---- 관리자: 고객 조회 ----
-    public PageResult<Member> adminList(String qtype, String q, Integer page, Integer size) {
+    /** 한 페이지에 보여줄 수 있는 고객 수 (화면의 'N개씩 보기' 드롭다운과 같은 값). 기본 10개 */
+    private static final List<Integer> ADMIN_PAGE_SIZES = Arrays.asList(10, 20, 30, 50);
+
+    /**
+     * 관리자 고객 목록.
+     * from/to: 등록일(가입일) 범위 yyyy-MM-dd (to 날짜 하루 전체 포함)
+     * qtype: id(아이디) / name(이름) / phone(휴대전화)
+     *   - phone 은 하이픈 유무와 상관없이 숫자만 비교합니다. 01012341234, 010-1234-1234 모두 같은 고객을 찾습니다.
+     */
+    public PageResult<Member> adminList(String from, String to, String qtype, String q, Integer page, Integer size) {
         int p = Valid.page(page);
-        int s = Valid.size(size, 20, 100);
+        int s = size != null && ADMIN_PAGE_SIZES.contains(size) ? size : 10;
+        String kw = keyword(qtype, q);
+        String f = date(from);
+        String t = date(to);
+        List<Member> list = mapper.selectList(f, t, qtype, kw, (p - 1) * s, s);
+        return PageResult.of(list, mapper.countList(f, t, qtype, kw), p, s);
+    }
+
+    /** 엑셀 다운로드 한 번에 담는 최대 행 수 */
+    private static final int EXCEL_MAX_ROWS = 100000;
+
+    /** 관리자 엑셀 다운로드용: 검색 조건은 목록과 같고, 페이지 구분 없이 전부(최대 EXCEL_MAX_ROWS) 돌려줍니다 */
+    public List<Member> adminExcelList(String from, String to, String qtype, String q) {
+        return mapper.selectList(date(from), date(to), qtype, keyword(qtype, q), 0, EXCEL_MAX_ROWS);
+    }
+
+    /** 검색어 정리. 휴대전화 검색은 숫자만 남깁니다 */
+    private String keyword(String qtype, String q) {
         String kw = q == null ? null : q.trim();
-        List<Member> list = mapper.selectList(qtype, kw, (p - 1) * s, s);
-        return PageResult.of(list, mapper.countList(qtype, kw), p, s);
+        if ("phone".equals(qtype) && kw != null && !kw.isEmpty()) {
+            String digits = kw.replaceAll("[^0-9]", "");
+            kw = digits.isEmpty() ? kw : digits;   // 숫자가 하나도 없으면 그대로 두어 아무 고객도 맞지 않게 함
+        }
+        return kw;
+    }
+
+    /** yyyy-MM-dd 형식만 받고, 그 외 값은 조건에서 뺍니다 */
+    private String date(String v) {
+        return v != null && v.matches("^\\d{4}-\\d{2}-\\d{2}$") ? v : null;
     }
 
     public Member adminGet(String memberId) {

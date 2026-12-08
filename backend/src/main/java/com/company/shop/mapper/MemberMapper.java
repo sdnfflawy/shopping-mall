@@ -13,9 +13,11 @@ public interface MemberMapper {
     int updateProfile(Member m);
     int withdraw(@Param("memberId") String memberId);
     int adminDelete(@Param("memberId") String memberId);
-    List<Member> selectList(@Param("qtype") String qtype, @Param("q") String q,
+    List<Member> selectList(@Param("from") String from, @Param("to") String to,
+                            @Param("qtype") String qtype, @Param("q") String q,
                             @Param("offset") int offset, @Param("size") int size);
-    long countList(@Param("qtype") String qtype, @Param("q") String q);
+    long countList(@Param("from") String from, @Param("to") String to,
+                   @Param("qtype") String qtype, @Param("q") String q);
     List<Map<String, Object>> countByStatus();
 
     /** 같은 휴대전화로 가입된 정상(ACTIVE) 회원 수. excludeMemberId 가 있으면 그 회원(본인)은 빼고 셉니다 */

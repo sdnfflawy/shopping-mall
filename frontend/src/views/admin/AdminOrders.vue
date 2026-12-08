@@ -13,6 +13,11 @@
       <button class="btn primary sbtn" @click="load(1)">검색</button>
       <button class="btn sbtn" @click="reset">초기화</button>
     </div>
+    <div class="gap excel-bar">
+      <span class="spacer"></span>
+      <button class="btn sm" @click="excel(false)">검색결과 엑셀 다운로드</button>
+      <button class="btn sm" @click="excel(true)">전체 엑셀 다운로드</button>
+    </div>
     <table class="tbl">
       <thead><tr><th>주문일</th><th>주문번호</th><th>주문자</th><th>상품명</th><th>총 구매금액</th><th>결제수단</th><th>주문처리상태</th></tr></thead>
       <tbody>
@@ -131,6 +136,7 @@
 import Modal from '../../components/Modal.vue';
 import Paging from '../../components/Paging.vue';
 import { get, post } from '../../api';
+import { downloadExcel } from '../../utils/excel';
 import { ORDER_STATUS, ADMIN_NEXT, RETURN_REASONS, CLAIM_TYPE, ITEM_STATUS, num, monthRange, refundText } from '../../utils/format';
 
 const BADGE = { BEFORE_DEPOSIT: 'orange', PREPARING: 'blue', SHIPPING: 'blue', DELIVERED: 'green',
@@ -143,7 +149,7 @@ export default {
     const r = monthRange();
     return { q: { from: r[0], to: r[1], status: this.$route.query.status || '', qtype: 'orderNo', q: '' },
       page: { list: [], page: 1, size: 20, total: 0 }, names: ORDER_STATUS, reasons: RETURN_REASONS, claimTypes: CLAIM_TYPE, itemNames: ITEM_STATUS,
-      o: null, edit: {} };
+      o: null, edit: {}, lastQ: {} };
   },
   computed: {
     claims() { return (this.o && this.o.claims) || []; },
@@ -159,7 +165,32 @@ export default {
   methods: {
     num, refundText,
     badge(s) { return BADGE[s] || ''; },
-    load(p) { get('/admin/orders', Object.assign({ page: p, size: 20 }, this.q)).then(d => { this.page = d; }).catch(e => alert(e.message)); },
+    load(p) {
+      this.lastQ = Object.assign({}, this.q);   // 엑셀 '검색결과'는 마지막으로 검색한 조건 기준
+      get('/admin/orders', Object.assign({ page: p, size: 20 }, this.q)).then(d => { this.page = d; }).catch(e => alert(e.message));
+    },
+    /** 엑셀 다운로드. all=true 면 검색 조건 없이 전체 주문 */
+    excel(all) {
+      get('/admin/excel/orders', all ? {} : this.lastQ).then(list => {
+        if (!list.length) return alert('다운로드할 주문이 없습니다.');
+        downloadExcel(all ? '전체주문목록' : '주문목록', [
+          { title: '주문일', width: 20, value: o => o.orderDt },
+          { title: '주문번호', width: 18, value: o => o.orderNo },
+          { title: '주문자', width: 12, value: o => o.buyerName },
+          { title: '상품명', width: 40, value: o => o.productSummary },
+          { title: '총 구매금액', width: 14, number: true, value: o => o.payAmount },
+          { title: '결제수단', width: 12, value: () => '무통장입금' },
+          { title: '주문처리상태', width: 22, value: o => this.statusText(o) }
+        ], list);
+      }).catch(e => alert(e.message));
+    },
+    /** 화면의 주문처리상태 칸과 같은 글자 (예: 배송완료 (부분반품) · 구매확정) */
+    statusText(o) {
+      let s = this.names[o.orderStatus] || o.orderStatus;
+      if (o.orderStatus === 'DELIVERED' && o.returnedCount > 0) s += ' (부분반품)';
+      if (o.orderStatus === 'DELIVERED' && o.purchaseConfirmYn === 'Y') s += ' · 구매확정';
+      return s;
+    },
     reset() { const r = monthRange(); this.q = { from: r[0], to: r[1], status: '', qtype: 'orderNo', q: '' }; this.load(1); },
     show(o) { this.o = o; this.edit = { next: '', courier: o.courier || '', trackingNo: o.trackingNo || '', rejectReason: '' }; },
     open(no) { return get('/admin/orders/' + no).then(this.show).catch(e => alert(e.message)); },
@@ -250,4 +281,5 @@ export default {
   background: #fffafa;
 }
 @media (max-width: 800px) { .search { flex-direction: column; } }
+.excel-bar { margin-bottom: 8px; }
 </style>

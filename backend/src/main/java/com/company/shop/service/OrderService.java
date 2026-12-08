@@ -413,6 +413,20 @@ public class OrderService {
         return PageResult.of(list, orderMapper.countAdminList(date(from), date(to), qtype, kw, st), p, s);
     }
 
+    /** 엑셀 다운로드 한 번에 담는 최대 행 수 (너무 큰 요청으로 서버가 멈추지 않도록) */
+    private static final int EXCEL_MAX_ROWS = 100000;
+
+    /** 관리자 엑셀 다운로드용: 검색 조건은 목록과 같고, 페이지 구분 없이 전부(최대 EXCEL_MAX_ROWS) 돌려줍니다 */
+    public List<Order> adminExcelList(String from, String to, String qtype, String q, String status) {
+        String st = ALL.contains(status) ? status : null;
+        String kw = q == null ? null : q.trim();
+        List<Order> list = orderMapper.selectAdminList(date(from), date(to), qtype, kw, st, 0, EXCEL_MAX_ROWS);
+        for (Order o : list) {
+            summarize(o);
+        }
+        return list;
+    }
+
     public Order adminGet(String orderNo) {
         Order o = orderMapper.selectByNo(orderNo);
         if (o == null) {

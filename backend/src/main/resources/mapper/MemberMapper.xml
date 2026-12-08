@@ -12,9 +12,14 @@
     <sql id="listWhere">
         WHERE role = 'USER'
           AND status != 'DELETED'   <!-- 관리자가 삭제한 고객은 관리자 화면에도 보이지 않음 -->
+        <!-- 등록일(가입일) 범위: to 는 그 날짜 하루 전체를 포함 -->
+        <if test="from != null and from != ''">AND reg_dt &gt;= STR_TO_DATE(#{from}, '%Y-%m-%d')</if>
+        <if test="to != null and to != ''">AND reg_dt &lt; DATE_ADD(STR_TO_DATE(#{to}, '%Y-%m-%d'), INTERVAL 1 DAY)</if>
         <if test="q != null and q != ''">
             <choose>
                 <when test="qtype == 'name'">AND name LIKE CONCAT('%', #{q}, '%')</when>
+                <!-- 휴대전화: DB 에는 010-1234-5678 형식으로 저장되어 있으므로 하이픈을 빼고 숫자끼리 전체 일치 비교 (q 는 서비스에서 숫자만 남김) -->
+                <when test="qtype == 'phone'">AND REPLACE(phone, '-', '') = #{q}</when>
                 <otherwise>AND member_id LIKE CONCAT('%', #{q}, '%')</otherwise>
             </choose>
         </if>

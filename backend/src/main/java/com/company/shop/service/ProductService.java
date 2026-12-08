@@ -62,6 +62,16 @@ public class ProductService {
     }
 
     // ---- 관리자 ----
+    /** 엑셀 다운로드 한 번에 담는 최대 행 수 */
+    private static final int EXCEL_MAX_ROWS = 100000;
+
+    /** 관리자 엑셀 다운로드용: 검색 조건은 목록과 같고, 페이지 구분 없이 전부(최대 EXCEL_MAX_ROWS) 돌려줍니다 */
+    public List<Product> adminExcelList(String from, String to, String qtype, String q, String status) {
+        String st = STATUSES.contains(status) ? status : null;
+        String kw = q == null ? null : q.trim();
+        return mapper.selectAdminList(from, to, qtype, kw, st, 0, EXCEL_MAX_ROWS);
+    }
+
     public Map<String, Object> adminList(String from, String to, String qtype, String q, String status,
                                          Integer page, Integer size) {
         int p = Valid.page(page);

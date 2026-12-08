@@ -6,6 +6,7 @@ import com.company.shop.domain.*;
 import com.company.shop.service.*;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 /** 관리자 전용 API (/api/admin/**) - AuthInterceptor 가 ADMIN 권한을 검사합니다. */
@@ -49,6 +50,16 @@ public class AdminController {
         return ApiResponse.ok(orderService.adminList(from, to, qtype, q, status, page, size));
     }
 
+    /** 엑셀 다운로드용: 검색 조건에 맞는 주문 전체 (페이지 구분 없음) */
+    @GetMapping("/excel/orders")
+    public ApiResponse<List<Order>> ordersExcel(@RequestParam(required = false) String from,
+                                                @RequestParam(required = false) String to,
+                                                @RequestParam(required = false) String qtype,
+                                                @RequestParam(required = false) String q,
+                                                @RequestParam(required = false) String status) {
+        return ApiResponse.ok(orderService.adminExcelList(from, to, qtype, q, status));
+    }
+
     @GetMapping("/orders/{orderNo}")
     public ApiResponse<Order> order(@PathVariable String orderNo) {
         return ApiResponse.ok(orderService.adminGet(orderNo));
@@ -88,6 +99,16 @@ public class AdminController {
         return ApiResponse.ok(productService.adminList(from, to, qtype, q, status, page, size));
     }
 
+    /** 엑셀 다운로드용: 검색 조건에 맞는 상품 전체 (페이지 구분 없음) */
+    @GetMapping("/excel/products")
+    public ApiResponse<List<Product>> productsExcel(@RequestParam(required = false) String from,
+                                                    @RequestParam(required = false) String to,
+                                                    @RequestParam(required = false) String qtype,
+                                                    @RequestParam(required = false) String q,
+                                                    @RequestParam(required = false) String status) {
+        return ApiResponse.ok(productService.adminExcelList(from, to, qtype, q, status));
+    }
+
     @GetMapping("/products/{id}")
     public ApiResponse<Product> product(@PathVariable Long id) {
         return ApiResponse.ok(productService.adminGet(id));
@@ -118,11 +139,22 @@ public class AdminController {
 
     // ---------- 고객 ----------
     @GetMapping("/customers")
-    public ApiResponse<PageResult<Member>> customers(@RequestParam(required = false) String qtype,
+    public ApiResponse<PageResult<Member>> customers(@RequestParam(required = false) String from,
+                                                     @RequestParam(required = false) String to,
+                                                     @RequestParam(required = false) String qtype,
                                                      @RequestParam(required = false) String q,
                                                      @RequestParam(required = false) Integer page,
                                                      @RequestParam(required = false) Integer size) {
-        return ApiResponse.ok(memberService.adminList(qtype, q, page, size));
+        return ApiResponse.ok(memberService.adminList(from, to, qtype, q, page, size));
+    }
+
+    /** 엑셀 다운로드용: 검색 조건에 맞는 고객 전체 (페이지 구분 없음) */
+    @GetMapping("/excel/customers")
+    public ApiResponse<List<Member>> customersExcel(@RequestParam(required = false) String from,
+                                                    @RequestParam(required = false) String to,
+                                                    @RequestParam(required = false) String qtype,
+                                                    @RequestParam(required = false) String q) {
+        return ApiResponse.ok(memberService.adminExcelList(from, to, qtype, q));
     }
 
     @GetMapping("/customers/{memberId}")

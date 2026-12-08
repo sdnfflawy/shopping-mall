@@ -14,6 +14,11 @@
       <input v-model.trim="q.q" type="text" placeholder="검색어" @keyup.enter="load(1)" />
       <button class="btn primary" @click="load(1)">검색</button><button class="btn" @click="reset">초기화</button>
     </div>
+    <div class="gap excel-bar">
+      <span class="spacer"></span>
+      <button class="btn sm" @click="excel(false)">검색결과 엑셀 다운로드</button>
+      <button class="btn sm" @click="excel(true)">전체 엑셀 다운로드</button>
+    </div>
     <table class="tbl">
       <thead><tr><th style="width:40px"><input type="checkbox" :checked="allChecked" @change="toggleAll($event.target.checked)" /></th><th>상품코드</th><th class="left">상품명</th><th>판매가</th><th>상품 상태</th><th>등록일</th></tr></thead>
       <tbody>
@@ -61,6 +66,7 @@ import Paging from '../../components/Paging.vue';
 import Thumb from '../../components/Thumb.vue';
 import { get, post, put, upload } from '../../api';
 import { PRODUCT_STATUS, num } from '../../utils/format';
+import { downloadExcel } from '../../utils/excel';
 import { readSize, productNote } from '../../utils/imageInfo';
 
 export default {
@@ -68,14 +74,28 @@ export default {
   components: { Modal, Paging, Thumb },
   data() {
     return { q: { from: '', to: '', qtype: 'name', q: '', status: this.$route.query.status || '' }, counts: { total: 0, on: 0, soldout: 0, hidden: 0 },
-      page: { list: [], page: 1, size: 20, total: 0 }, names: PRODUCT_STATUS, sel: [], f: null, imgNote: '' };
+      page: { list: [], page: 1, size: 20, total: 0 }, names: PRODUCT_STATUS, sel: [], f: null, imgNote: '', lastQ: {} };
   },
   computed: { allChecked() { return this.page.list.length > 0 && this.sel.length === this.page.list.length; } },
   created() { this.load(1); },
   methods: {
     num,
     load(p) {
+      this.lastQ = Object.assign({}, this.q);   // 엑셀 '검색결과'는 마지막으로 검색한 조건 기준
       get('/admin/products', Object.assign({ page: p, size: 20 }, this.q)).then(d => { this.counts = d.counts; this.page = d.page; this.sel = []; }).catch(e => alert(e.message));
+    },
+    /** 엑셀 다운로드. all=true 면 검색 조건 없이 전체 상품 (삭제한 상품 제외) */
+    excel(all) {
+      get('/admin/excel/products', all ? {} : this.lastQ).then(list => {
+        if (!list.length) return alert('다운로드할 상품이 없습니다.');
+        downloadExcel(all ? '전체상품목록' : '상품목록', [
+          { title: '상품코드', width: 16, value: p => p.productCode },
+          { title: '상품명', width: 40, value: p => p.name },
+          { title: '판매가', width: 12, number: true, value: p => p.price },
+          { title: '상품 상태', width: 12, value: p => this.names[p.status] || p.status },
+          { title: '등록일', width: 12, value: p => (p.regDt || '').slice(0, 10) }
+        ], list);
+      }).catch(e => alert(e.message));
     },
     setStatus(s) { this.q.status = s; this.load(1); },
     reset() { this.q = { from: '', to: '', qtype: 'name', q: '', status: '' }; this.load(1); },
@@ -112,3 +132,6 @@ export default {
   }
 };
 </script>
+<style scoped>
+.excel-bar { margin-bottom: 8px; }
+</style>
