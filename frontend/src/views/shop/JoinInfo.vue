@@ -34,7 +34,7 @@
         <div class="radios"><label v-for="c in carriers" :key="c[0]"><input v-model="f.carrier" type="radio" :value="c[0]" /> {{ c[1] }}</label></div></div>
       <div class="form-row"><label class="lb">이메일</label>
         <div class="ctl"><input v-model.trim="f.email" type="email" maxlength="100" placeholder="example@naver.com (선택)" /></div></div>
-      <p class="muted" style="font-size:13px;margin:14px 0 0"><i class="req">*</i> 표시는 필수 입력 항목입니다. (상세주소는 선택)</p>
+      <p class="muted" style="font-size:13px;margin:14px 0 0"><i class="req">*</i> 표시는 필수 입력 항목입니다.</p>
       <div class="gap mt" style="justify-content:center">
         <router-link to="/" class="btn">취소</router-link>
         <button class="btn primary" :disabled="busy" @click="submit">가입하기</button>
@@ -83,6 +83,7 @@ export default {
       if (!this.pw2) missing.push('비밀번호 확인');
       if (!f.name) missing.push('이름');
       if (!f.zip || !f.addr) missing.push('주소');
+      if (!(f.addrDetail || '').trim()) missing.push('상세주소');   // 상세주소가 없으면 배송 불가
       if (!f.phone) missing.push('휴대전화');
       if (!f.carrier) missing.push('통신사');
       if (missing.length) {

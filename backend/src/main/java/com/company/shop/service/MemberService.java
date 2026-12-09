@@ -62,7 +62,7 @@ public class MemberService {
         m.setEmail(Valid.emailOptional(in.getEmail()));      // 이메일은 선택 입력
         m.setZip(Valid.required(in.getZip(), "우편번호", 10));
         m.setAddr(Valid.required(in.getAddr(), "주소", 200));
-        m.setAddrDetail(Valid.optional(in.getAddrDetail(), "상세주소", 200));
+        m.setAddrDetail(Valid.required(in.getAddrDetail(), "상세주소", 200));   // 상세주소가 없으면 배송 불가 → 필수
         m.setRole("USER");          // 화면에서 role/status 를 보내도 무시하고 서버가 정합니다
         m.setStatus("ACTIVE");
         mapper.insert(m);
