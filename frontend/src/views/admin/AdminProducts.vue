@@ -34,7 +34,12 @@
       <button class="btn" @click="bulk('ON')">판매함</button><button class="btn" @click="bulk('SOLDOUT')">판매안함</button>
       <button class="btn" @click="bulk('HIDDEN')">진열안함</button><button class="btn danger" @click="remove">삭제</button>
     </div>
-    <Paging :page="page.page" :size="page.size" :total="page.total" @change="load" />
+    <div class="paging-row">
+      <Paging :page="page.page" :size="page.size" :total="page.total" @change="load" />
+      <select v-model.number="size" class="size-select" @change="load(1)">
+        <option v-for="n in sizes" :key="n" :value="n">{{ n }}개씩 보기</option>
+      </select>
+    </div>
 
     <Modal v-if="f" :title="f.productId ? '상품상세정보' : '상품등록'" width="720px" @close="f = null">
       <div class="form-row"><label class="lb">상품명</label><div class="ctl"><input v-model.trim="f.name" type="text" maxlength="200" /></div></div>
@@ -74,7 +79,7 @@ export default {
   components: { Modal, Paging, Thumb },
   data() {
     return { q: { from: '', to: '', qtype: 'name', q: '', status: this.$route.query.status || '' }, counts: { total: 0, on: 0, soldout: 0, hidden: 0 },
-      page: { list: [], page: 1, size: 20, total: 0 }, names: PRODUCT_STATUS, sel: [], f: null, imgNote: '', lastQ: {} };
+      size: 10, sizes: [10, 20, 30, 50], page: { list: [], page: 1, size: 10, total: 0 }, names: PRODUCT_STATUS, sel: [], f: null, imgNote: '', lastQ: {} };
   },
   computed: { allChecked() { return this.page.list.length > 0 && this.sel.length === this.page.list.length; } },
   created() { this.load(1); },
@@ -82,7 +87,7 @@ export default {
     num,
     load(p) {
       this.lastQ = Object.assign({}, this.q);   // 엑셀 '검색결과'는 마지막으로 검색한 조건 기준
-      get('/admin/products', Object.assign({ page: p, size: 20 }, this.q)).then(d => { this.counts = d.counts; this.page = d.page; this.sel = []; }).catch(e => alert(e.message));
+      get('/admin/products', Object.assign({ page: p, size: this.size }, this.q)).then(d => { this.counts = d.counts; this.page = d.page; this.sel = []; }).catch(e => alert(e.message));
     },
     /** 엑셀 다운로드. all=true 면 검색 조건 없이 전체 상품 (삭제한 상품 제외) */
     excel(all) {
@@ -133,5 +138,9 @@ export default {
 };
 </script>
 <style scoped>
+/* 페이지 번호 오른편에 'N개씩 보기' 드롭다운 */
+.paging-row { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 20px; }
+.paging-row .paging { margin: 0; }
+.size-select { width: auto; }
 .excel-bar { margin-bottom: 8px; }
 </style>

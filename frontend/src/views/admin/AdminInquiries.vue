@@ -11,7 +11,12 @@
         <tr v-if="!page.list.length"><td colspan="5" class="empty">등록된 문의가 없습니다.</td></tr>
       </tbody>
     </table>
-    <Paging :page="page.page" :size="page.size" :total="page.total" @change="load" />
+    <div class="paging-row">
+      <Paging :page="page.page" :size="page.size" :total="page.total" @change="load" />
+      <select v-model.number="size" class="size-select" @change="load(1)">
+        <option v-for="n in sizes" :key="n" :value="n">{{ n }}개씩 보기</option>
+      </select>
+    </div>
 
     <Modal v-if="q" title="문의사항 답변" width="620px" @close="q = null">
       <div class="gap" style="justify-content:space-between"><b>{{ q.title }}</b><span class="muted">작성자 : {{ q.memberId }}</span></div>
@@ -31,10 +36,10 @@ import { get, post } from '../../api';
 export default {
   name: 'AdminInquiries',
   components: { Modal, Paging },
-  data() { return { page: { list: [], page: 1, size: 20, total: 0 }, q: null, answer: '' }; },
+  data() { return { size: 10, sizes: [10, 20, 30, 50], page: { list: [], page: 1, size: 10, total: 0 }, q: null, answer: '' }; },
   created() { this.load(1); },
   methods: {
-    load(p) { get('/admin/inquiries', { page: p, size: 20 }).then(d => { this.page = d; }).catch(e => alert(e.message)); },
+    load(p) { get('/admin/inquiries', { page: p, size: this.size }).then(d => { this.page = d; }).catch(e => alert(e.message)); },
     open(id) { get('/admin/inquiries/' + id).then(d => { this.q = d; this.answer = d.answer || ''; }).catch(e => alert(e.message)); },
     save() {
       if (!this.answer.trim()) return alert('답변을 입력하세요.');
@@ -44,3 +49,10 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+/* 페이지 번호 오른편에 'N개씩 보기' 드롭다운 */
+.paging-row { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 20px; }
+.paging-row .paging { margin: 0; }
+.size-select { width: auto; }
+</style>
